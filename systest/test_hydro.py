@@ -255,6 +255,8 @@ def _lin_wave_launch_args(
     }
 
 
+@pytest.mark.bpreset_hydro
+@pytest.mark.bpreset_mhd
 def test_sound_right_moving(simtester: SimTester):
     reconstruct_kind = simtester.binary_props["reconstruct_kind"]
     err_req = _lin_wave_err_requirements[reconstruct_kind]
