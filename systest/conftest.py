@@ -2,26 +2,21 @@
 
 from __future__ import annotations
 
-import dataclasses
 import os
 import pathlib
 import sys
 
 import pytest
 
-from utils import ChollaSpec, SimTester, test_name_to_basename
-
-
-@dataclasses.dataclass(frozen=True)
-class AnswerTestSpec:
-    generate_answers: bool
-    answer_dir: pathlib.Path | None
+from utils import AnswerTestSpec, ChollaSpec, SimTester, test_name_to_basename
 
 
 _ANSWER_TEST_SPEC_KEY = pytest.StashKey[AnswerTestSpec]()
 _CHOLLA_SPEC_KEY = pytest.StashKey[ChollaSpec]()
 
-_KNOWN_BUILD_PRESETS = set(["bpreset_hydro", "bpreset_mhd", "bpreset_cosmology"])
+
+_BUILD_PRESET_CHOICES = ("hydro", "mhd", "cosmology", "gravity")
+_KNOWN_BUILD_PRESETS = set(f"bpreset_{e}" for e in _BUILD_PRESET_CHOICES)
 
 
 # this hook is used to add more command line flags to the pytest launcher
@@ -42,7 +37,7 @@ def pytest_addoption(parser):
     # least be inferred from the binary
     parser.addoption(
         "--build-preset",
-        choices=("hydro", "mhd", "cosmology"),
+        choices=_BUILD_PRESET_CHOICES,
         default=None,
         help="the build-preset of the cholla binary",
     )

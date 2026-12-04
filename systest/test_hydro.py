@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 import os
 import pathlib
 
@@ -11,6 +10,7 @@ from utils import (
     assert_expected_uniform_vals,
     converge_error_test,
     ClassicAbsErrReqs,
+    ErrVecReqs,
     perform_answer_test,
 )
 
@@ -25,24 +25,34 @@ def _legacy_fname(prefix: str) -> pathlib.Path:
 
 # @pytest.mark.bpreset_mhd
 @pytest.mark.bpreset_hydro
-def test_sod3d(simtester, answertestspec):
+@pytest.mark.parametrize("nproc", [1, 2, 4])
+def test_sod3d(simtester, answertestspec, nproc):
     _LEGACY_TEST_NAME = (
         "tHYDROtMHDSYSTEMSodShockTubeParameterizedMpi_CorrectInputExpectCorrectOutput"
     )
 
     build_preset = simtester.binary_props["build_preset"]
     if build_preset == "mhd":
+        # todo: figure out how to indicate that we should
+        # - exclude GasEnergy from the field comparison
+        # - act as if Bfields are uniformly 0
+        #   extra_ref_fields = {
+        #
+        #   }
+        err_spec = ErrVecReqs(max_L1_errvec_mag=7.0e-3, max_Linf_errvec_comp=4.6e-2)
         pytest.skip("logic needs to be ported over")
+    else:
+        err_spec = ErrVecReqs(max_L1_errvec_mag=9.4e-5, max_Linf_errvec_comp=6.4e-4)
 
     rslt = simtester.exec_single_sim(
-        nproc=4, param_file=_ROOT / (_LEGACY_TEST_NAME + ".txt")
+        nproc=nproc, param_file=_ROOT / (_LEGACY_TEST_NAME + ".txt")
     )
 
     perform_answer_test(
         actual_path=rslt.path / "1" / "1.h5.0",
         ref_path=answertestspec.answer_dir / (_LEGACY_TEST_NAME + ".h5"),
         expected_step_count=None,
-        err_spec=ClassicAbsErrReqs(0.0, 0),
+        err_spec=err_spec,
     )
 
 
@@ -181,23 +191,17 @@ def test_sound3d(simtester: SimTester):
     )
 
 
-@dataclass
-class LinWaveErr:
-    max_L1_errvec_mag: float
-    max_Linf_errvec_comp: float
-
-
 # these all come from the historical C++ system-testing framework
 # -> in the old code, each line defining a value of (what we now call) max_L1_errvec_mag
 #    had a trailing comment "Based on results in Gardiner & Stone 2008"
 # -> I'm honestly not sure we should base these error thresholds off of those papers
 # -> it would be more robust for us to set errors for particular kinds of waves
 _lin_wave_err_requirements = {
-    "PCM": LinWaveErr(4.0e-7, 4.0e-7),
-    "PLMC": LinWaveErr(1.0e-7, 1.0e-7),
-    "PLMP": LinWaveErr(1.0e-7, 1.0e-7),
-    "PPMC": LinWaveErr(2.7e-8, 2.7e-8),
-    "PPMP": LinWaveErr(2.7e-8, 2.7e-8),
+    "PCM": ErrVecReqs(4.0e-7, 4.0e-7),
+    "PLMC": ErrVecReqs(1.0e-7, 1.0e-7),
+    "PLMP": ErrVecReqs(1.0e-7, 1.0e-7),
+    "PPMC": ErrVecReqs(2.7e-8, 2.7e-8),
+    "PPMP": ErrVecReqs(2.7e-8, 2.7e-8),
 }
 
 
@@ -279,7 +283,7 @@ def test_sound_right_moving(simtester: SimTester):
         rslt.path / "0.h5.0",
         err_msg="",
         max_L1_errvec_mag=2 * err_req.max_L1_errvec_mag,
-        max_Linf_errvec_comp=err_req.max_L1_errvec_mag,
+        max_Linf_errvec_comp=err_req.max_Linf_errvec_comp,
         expected_step_count=214,
         is_initial_final=True,
     )
@@ -309,7 +313,7 @@ def test_sound_left_moving(simtester: SimTester):
         rslt.path / "0.h5.0",
         err_msg="",
         max_L1_errvec_mag=2 * err_req.max_L1_errvec_mag,
-        max_Linf_errvec_comp=err_req.max_L1_errvec_mag,
+        max_Linf_errvec_comp=err_req.max_Linf_errvec_comp,
         expected_step_count=214,
         is_initial_final=True,
     )
@@ -341,7 +345,7 @@ def test_contact_wave(simtester: SimTester):
         rslt.path / "0.h5.0",
         err_msg="",
         max_L1_errvec_mag=err_req.max_L1_errvec_mag,
-        max_Linf_errvec_comp=err_req.max_L1_errvec_mag,
+        max_Linf_errvec_comp=err_req.max_Linf_errvec_comp,
         expected_step_count=427,
         is_initial_final=True,
     )

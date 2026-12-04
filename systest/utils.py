@@ -15,6 +15,12 @@ import numpy as np
 import pytest
 
 
+@dataclasses.dataclass(frozen=True)
+class AnswerTestSpec:
+    generate_answers: bool
+    answer_dir: pathlib.Path | None
+
+
 class ChollaSpec:
     """Encodes information about cholla and how to construct a command"""
 
@@ -474,6 +480,23 @@ def _pretty_err_vec_lines(
     yield template.format(braceL="┗", braceR="┛", **bound_kw, **blank_descr)
 
 
+@dataclasses.dataclass(frozen=True)
+class ErrVecReport:
+    # summarizes the result of an error-vector calculation
+    # (the way that we encode this data could DEFINITELY be improved)
+    Linf_errvec: tuple[float, ...]
+    L1_errvec: tuple[float, ...]
+    field_list: tuple[str, ...]
+
+    def pretty_print(self):
+        return "\n".join(
+            _pretty_err_vec_lines(self.Linf_errvec, self.L1_errvec, self.field_list)
+        )
+
+    def L1_errvec_mag(self):
+        return float(np.linalg.norm(self.L1_errvec))
+
+
 @dataclasses.dataclass
 class ErrVecReqs:
     max_L1_errvec_mag: float = math.inf
@@ -505,10 +528,11 @@ def _check_error_vec(
     err_vec_reqs: ErrVecReqs,
     names: tuple[str, str],
     err_msg: str = "",
-):
+) -> ErrVecReport:
     # TODO: it would be MUCH more useful for this function to construct and return an
-    # ErrVecReport object and then subsequently check whether that object satisfies the
-    # error requirements separately
+    # ErrVecReport object and then have a separate function check whether that object
+    # satisfies the error requirements separately (currently we only return an
+    # ErrVecReport object if the error vector satisfies test-requirements)
     #
     # This provides 2 benefits:
     # 1. it reduces the size of this function
@@ -617,6 +641,12 @@ def _check_error_vec(
         )
         raise AssertionError(msg)
 
+    return ErrVecReport(
+        Linf_errvec=tuple(Linf_errvec),
+        L1_errvec=tuple(L1_errvec),
+        field_list=tuple(field_list),
+    )
+
 
 def converge_error_test(
     actual_path: os.PathLike,
@@ -627,7 +657,7 @@ def converge_error_test(
     max_Linf_errvec_comp: float = math.inf,
     expected_step_count: int | None,
     is_initial_final: bool = False,
-):
+) -> ErrVecReport:
     """
     Computes errors against a reference solution
 
@@ -684,7 +714,7 @@ def converge_error_test(
             )
             raise AssertionError(msg)
 
-    _check_error_vec(
+    return _check_error_vec(
         actual_path=actual_path,
         ref_path=ref_path,
         hdr_prefix=hdr_prefix,
